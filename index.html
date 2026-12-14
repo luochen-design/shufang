@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b2a4a">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<title>小澪书房</title>
+<style>
+:root{
+  --fs:18px; --lh:1.85; --pad:20px;
+  --bg:#f7f1e3; --fg:#2a2622; --dim:#8d8475; --line:#e3d9c4; --accent:#1b4b73; --card:#fffdf7;
+}
+body[data-theme="white"]{--bg:#ffffff;--fg:#222;--dim:#999;--line:#eee;--card:#fafafa;}
+body[data-theme="night"]{--bg:#14161a;--fg:#c9cdd4;--dim:#6b7280;--line:#242830;--card:#1b1e24;--accent:#6ea8d8;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans SC","Microsoft YaHei",sans-serif;
+  transition:background .2s,color .2s;}
+button{font:inherit;color:inherit;background:none;border:0;padding:8px 10px;cursor:pointer;}
+button:active{opacity:.6;}
+.hidden{display:none!important;}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;}
+.bar{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;border-bottom:1px solid var(--line);background:var(--bg);z-index:5;}
+.bar h1{font-size:17px;margin:0;flex:1;font-weight:600;}
+.bar .primary{color:#fff;background:var(--accent);border-radius:8px;padding:7px 14px;font-size:14px;}
+.bar.bottom{padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid var(--line);border-bottom:0;justify-content:space-between;}
+.bar.bottom button{padding:12px 14px;font-size:14px;border-radius:8px;}
+.bar.bottom button:disabled{opacity:.3;}
+#pos{font-size:12px;color:var(--dim);}
+#bookList{list-style:none;margin:0;padding:8px 12px;overflow:auto;flex:1;}
+#bookList li{display:flex;align-items:center;gap:10px;padding:14px 12px;margin-bottom:8px;background:var(--card);border-radius:12px;border:1px solid var(--line);}
+#bookList .info{flex:1;min-width:0;}
+#bookList .t{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#bookList .s{font-size:12px;color:var(--dim);margin-top:3px;}
+#bookList .x{color:var(--dim);padding:8px 10px;}
+.hint{color:var(--dim);font-size:13px;padding:16px 20px;margin:0;}
+.hint.small{font-size:12px;padding:8px 20px calc(env(safe-area-inset-bottom) + 14px);}
+main#content{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:18px var(--pad) 40px;}
+#content h2{font-size:1.15em;line-height:1.5;margin:6px 0 22px;font-weight:600;}
+#content p{font-size:var(--fs);line-height:var(--lh);margin:0 0 .55em;text-indent:2em;word-wrap:break-word;}
+#content p.q{text-indent:0;}
+#content .chapter{white-space:pre-wrap;}
+#content .end{margin:34px 0 10px;text-align:center;color:var(--dim);font-size:13px;}
+#content .next{margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:10px;text-align:center;}
+.bar.top{justify-content:space-between;}
+#bookTitle{flex:1;font-size:14px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.drawer{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);}
+.drawer header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);}
+.drawer header b{font-size:16px;}
+#tocList{list-style:none;margin:0;padding:4px 0;overflow:auto;flex:1;}
+#tocList li{padding:13px 20px;border-bottom:1px solid var(--line);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#tocList li.cur{color:var(--accent);font-weight:600;}
+.set{padding:18px 20px;display:flex;flex-direction:column;gap:22px;overflow:auto;}
+.row{display:flex;align-items:center;gap:10px;}
+.row label{width:64px;color:var(--dim);font-size:14px;}
+.seg{display:flex;gap:8px;flex:1;}
+.seg button{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:var(--card);}
+.seg button.on{border-color:var(--accent);color:var(--accent);font-weight:600;}
+.big{font-size:20px;padding:8px 16px;border:1px solid var(--line);border-radius:10px;}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000d;color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;z-index:30;display:none;}
+</style>
+</head>
+<body data-theme="sepia">
+<section id="library" class="screen">
+  <header class="bar"><h1>书房</h1><button id="importBtn" class="primary">导入 Word</button></header>
+  <ul id="bookList"></ul>
+  <p id="empty" class="hint">还没有书。点右上角「导入 Word」，选一个 .docx 文件。</p>
+  <p class="hint small">文件只在这台手机上解析，不上传。</p>
+  <input id="fileInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+</section>
+
+<section id="reader" class="screen hidden">
+  <header class="bar top">
+    <button id="backBtn">‹ 书架</button>
+    <span id="bookTitle"></span>
+    <button id="aaaBtn">Aa</button>
+    <button id="tocBtn">目录</button>
+  </header>
+  <main id="content"></main>
+  <footer class="bar bottom">
+    <button id="prevBtn">上一章</button>
+    <span id="pos"></span>
+    <button id="nextBtn">下一章</button>
+  </footer>
+</section>
+
+<div id="toc" class="drawer hidden">
+  <header><b>目录</b><button id="tocClose">关闭</button></header>
+  <ol id="tocList"></ol>
+</div>
+
+<div id="settings" class="drawer hidden">
+  <header><b>设置</b><button id="setClose">关闭</button></header>
+  <div class="set">
+    <div class="row"><label>字号</label><div class="seg">
+      <button id="fsDown" class="big">A−</button><button id="fsUp" class="big">A+</button></div></div>
+    <div class="row"><label>行距</label><div class="seg" id="lhSeg">
+      <button data-v="1.65">紧</button><button data-v="1.85">中</button><button data-v="2.1">松</button></div></div>
+    <div class="row"><label>背景</label><div class="seg" id="themeSeg">
+      <button data-v="sepia">米黄</button><button data-v="white">白</button><button data-v="night">夜</button></div></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const W_NS = '*';
+
+/* ---------- 存储 ---------- */
+let dbp;
+function db(){
+  if(dbp) return dbp;
+  return dbp = new Promise((res,rej)=>{
+    const r = indexedDB.open('xiaoling-reader', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if(!d.objectStoreNames.contains('books')) d.createObjectStore('books',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+    };
+    r.onsuccess = ()=>res(r.result);
+    r.onerror = ()=>rej(r.error);
+  });
+}
+async function idb(op, store, arg){
+  const d = await db();
+  return new Promise((res,rej)=>{
+    const tx = d.transaction(store, op==='get'||op==='keys'||op==='getAll'?'readonly':'readwrite');
+    const s = tx.objectStore(store);
+    let req;
+    if(op==='get') req = s.get(arg);
+    else if(op==='put') req = Array.isArray(arg) ? s.put(arg[1], arg[0]) : s.put(arg);
+    else if(op==='del') req = s.delete(arg);
+    else if(op==='getAll') req = s.getAll();
+    else if(op==='keys') req = s.getAllKeys();
+    req.onsuccess = ()=>res(req.result);
+    req.onerror = ()=>rej(req.error);
+  });
+}
+const kvGet = k => idb('get','kv',k);
+const kvSet = (k,v) => idb('put','kv',[k,v]);
+
+/* ---------- 解压 docx（自研最小 zip 读取，不依赖第三方库） ---------- */
+async function unzipEntries(buf){
+  const dv = new DataView(buf);
+  let eocd = -1;
+  const stop = Math.max(0, buf.byteLength - 65557);
+  for(let i = buf.byteLength - 22; i >= stop; i--){
+    if(dv.getUint32(i,true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error('不是有效的 docx（找不到 zip 目录）');
+  const count = dv.getUint16(eocd+10,true);
+  let off = dv.getUint32(eocd+16,true);
+  const entries = {};
+  for(let i=0;i<count;i++){
+    if(dv.getUint32(off,true) !== 0x02014b50) break;
+    const method = dv.getUint16(off+10,true);
+    const compSize = dv.getUint32(off+20,true);
+    const nameLen = dv.getUint16(off+28,true);
+    const extraLen = dv.getUint16(off+30,true);
+    const commentLen = dv.getUint16(off+32,true);
+    const localOff = dv.getUint32(off+42,true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, off+46, nameLen));
+    entries[name] = {method, compSize, localOff};
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+async function readZipText(buf, entries, name){
+  const e = entries[name];
+  if(!e) throw new Error('docx 里没有 '+name);
+  const dv = new DataView(buf);
+  const nameLen = dv.getUint16(e.localOff+26,true);
+  const extraLen = dv.getUint16(e.localOff+28,true);
+  const start = e.localOff + 30 + nameLen + extraLen;
+  const data = new Uint8Array(buf, start, e.compSize);
+  if(e.method === 0) return new TextDecoder('utf-8').decode(data);
+  if(typeof DecompressionStream === 'undefined') throw new Error('浏览器太旧，不支持解压 docx');
+  const st = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new TextDecoder('utf-8').decode(await new Response(st).arrayBuffer());
+}
+
+/* ---------- 解析 docx 正文 ---------- */
+function paraText(p){
+  let s = '', tabs = 0;
+  const walk = node => {
+    for(const n of node.childNodes){
+      if(n.nodeType === 1){
+        const ln = n.localName;
+        if(ln === 't') s += n.textContent;
+        else if(ln === 'tab') s += '\u3000';
+        else if(ln === 'br' || ln === 'cr') s += '\n';
+        else if(ln === 'delText' || ln === 'instrText') { /* 跳过修订删除与域代码 */ }
+        else walk(n);
+      }
+    }
+  };
+  walk(p);
+  return s;
+}
+function parseDocxXml(xml){
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if(doc.getElementsByTagName('parsererror').length) throw new Error('document.xml 解析失败');
+  const ps = doc.getElementsByTagNameNS(W_NS, 'p');
+  const paras = [];
+  for(let i=0;i<ps.length;i++){
+    const t = paraText(ps[i]).replace(/\r/g,'');
+    for(const seg of t.split('\n')){
+      const s = seg.replace(/^[\u3000\t ]+/,'').trim();
+      if(s) paras.push(s);
+    }
+  }
+  return paras;
+}
+
+/* ---------- 切章 ---------- */
+const HEAD_RE = /^(第\s*[0-9０-９一二三四五六七八九十百千万零两]+\s*[章节回卷部集]|第\s*[0-9０-９一二三四五六七八九十百千万零两]+\s*章|序章|序言|楔子|引子|尾声|后记|番外|Chapter\s+\d+)/;
+function splitChapters(paras){
+  const chapters = [];
+  let cur = null;
+  for(const p of paras){
+    const m = HEAD_RE.exec(p);
+    if(m){
+      let title, rest = '';
+      if(p.length <= 60){
+        title = p;
+      } else {
+        let r = p.slice(m[0].length).replace(/^[\s\u3000]+/, '');
+        let cut = r.search(/[\s\u3000]{2,}/);
+        if(cut < 0) cut = Math.min(r.length, 20);
+        title = (m[0] + ' ' + r.slice(0, cut).trim()).trim();
+        rest = r.slice(cut);
+      }
+      if(cur) chapters.push(cur);
+      cur = {t: title, p: rest && rest.trim() ? [rest.trim()] : []};
+    } else {
+      if(!cur) cur = {t: '开始', p: []};
+      cur.p.push(p);
+    }
+  }
+  if(cur) chapters.push(cur);
+  if(chapters.length < 2){
+    // 没有可识别的章节标题，按段落数量切成若干节
+    const out = [];
+    const CH = 160;
+    for(let i=0;i<paras.length;i+=CH){
+      out.push({t: '第 '+(out.length+1)+' 节', p: paras.slice(i, i+CH)});
+    }
+    return out.length ? out : chapters;
+  }
+  return chapters;
+}
+
+/* ---------- 导入 ---------- */
+async function importDocx(file){
+  const buf = await file.arrayBuffer();
+  const entries = await unzipEntries(buf);
+  const xml = await readZipText(buf, entries, 'word/document.xml');
+  const paras = parseDocxXml(xml);
+  if(!paras.length) throw new Error('这个 docx 里没有文字');
+  const chapters = splitChapters(paras);
+  const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  const book = {id, title: file.name.replace(/\.docx$/i,''), chapters, addedAt: Date.now()};
+  await idb('put','books', book);
+  return book;
+}
+async function listBooks(){
+  const all = await idb('getAll','books');
+  return (all||[]).sort((a,b)=>b.addedAt-a.addedAt);
+}
+
+/* ---------- 界面 ---------- */
+let state = {book:null, ch:0, prefs:null};
+const SIZES = [15,16,17,18,19,20,22,24,26];
+
+function toast(msg, ms=1800){
+  const t = $('#toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._t); t._t = setTimeout(()=>{t.style.display='none';}, ms);
+}
+function applyPrefs(){
+  const p = state.prefs || {fs:18, lh:1.85, theme:'sepia'};
+  document.documentElement.style.setProperty('--fs', p.fs + 'px');
+  document.documentElement.style.setProperty('--lh', p.lh);
+  document.body.dataset.theme = p.theme;
+  document.querySelectorAll('#lhSeg button').forEach(b=>b.classList.toggle('on', +b.dataset.v === +p.lh));
+  document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.v === p.theme));
+}
+async function loadPrefs(){
+  state.prefs = (await kvGet('prefs')) || {fs:18, lh:1.85, theme:'sepia'};
+  applyPrefs();
+}
+function savePrefs(){ kvSet('prefs', state.prefs); applyPrefs(); }
+
+async function renderLibrary(){
+  const books = await listBooks();
+  const ul = $('#bookList');
+  ul.innerHTML = '';
+  $('#empty').classList.toggle('hidden', books.length > 0);
+  for(const b of books){
+    const li = document.createElement('li');
+    const prog = await kvGet('pos:'+b.id);
+    const info = document.createElement('div');
+    info.className = 'info';
+    const t = document.createElement('div'); t.className='t'; t.textContent = b.title;
+    const s = document.createElement('div'); s.className='s';
+    s.textContent = b.chapters.length + ' 章' + (prog ? ' · 读到第 ' + (prog.ch+1) + ' 章' : '');
+    info.append(t,s);
+    const del = document.createElement('button'); del.className='x'; del.textContent='删除';
+    del.onclick = async e => {
+      e.stopPropagation();
+      if(!confirm('删除《'+b.title+'》？')) return;
+      await idb('del','books',b.id);
+      await idb('del','kv','pos:'+b.id);
+      renderLibrary();
+    };
+    li.append(info, del);
+    li.onclick = ()=>openBook(b);
+    ul.append(li);
+  }
+}
+
+async function openBook(book){
+  state.book = book;
+  const prog = await kvGet('pos:'+book.id);
+  state.ch = prog ? Math.min(prog.ch, book.chapters.length-1) : 0;
+  $('#library').classList.add('hidden');
+  $('#reader').classList.remove('hidden');
+  $('#bookTitle').textContent = book.title;
+  renderChapter();
+  requestAnimationFrame(()=>{
+    const c = $('#content');
+    if(prog && prog.pct) c.scrollTop = (c.scrollHeight - c.clientHeight) * prog.pct;
+  });
+}
+function renderChapter(){
+  const book = state.book, ch = book.chapters[state.ch];
+  const c = $('#content');
+  c.innerHTML = '';
+  const h = document.createElement('h2'); h.textContent = ch.t; c.append(h);
+  const frag = document.createDocumentFragment();
+  for(const para of ch.p){
+    const p = document.createElement('p');
+    p.textContent = para;
+    frag.append(p);
+  }
+  c.append(frag);
+  if(state.ch < book.chapters.length - 1){
+    const nx = document.createElement('div');
+    nx.className = 'next'; nx.textContent = '下一章：' + book.chapters[state.ch+1].t;
+    nx.onclick = ()=>gotoChapter(state.ch+1);
+    c.append(nx);
+  } else {
+    const e = document.createElement('div'); e.className='end'; e.textContent='— 全书完 —';
+    c.append(e);
+  }
+  c.scrollTop = 0;
+  $('#pos').textContent = (state.ch+1) + ' / ' + book.chapters.length;
+  $('#prevBtn').disabled = state.ch === 0;
+  $('#nextBtn').disabled = state.ch >= book.chapters.length - 1;
+  savePos();
+}
+function savePos(){
+  if(!state.book) return;
+  const c = $('#content');
+  const pct = c.scrollHeight > c.clientHeight ? c.scrollTop / (c.scrollHeight - c.clientHeight) : 0;
+  kvSet('pos:'+state.book.id, {ch: state.ch, pct});
+}
+function gotoChapter(i){
+  if(!state.book) return;
+  state.ch = Math.max(0, Math.min(i, state.book.chapters.length-1));
+  renderChapter();
+  $('#tocList').querySelectorAll('.cur').forEach(e=>e.classList.remove('cur'));
+  const cur = $('#tocList').children[state.ch];
+  if(cur) cur.classList.add('cur');
+}
+
+function buildToc(){
+  const ol = $('#tocList');
+  ol.innerHTML = '';
+  state.book.chapters.forEach((ch, i)=>{
+    const li = document.createElement('li');
+    li.textContent = ch.t;
+    if(i === state.ch) li.classList.add('cur');
+    li.onclick = ()=>{ $('#toc').classList.add('hidden'); gotoChapter(i); };
+    ol.append(li);
+  });
+}
+
+/* ---------- 事件 ---------- */
+$('#importBtn').onclick = ()=>$('#fileInput').click();
+$('#fileInput').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if(!f) return;
+  if(!/\.docx$/i.test(f.name)){ toast('只支持 .docx（新版 Word）'); return; }
+  toast('正在解析，稍等…', 6000);
+  try{
+    const t0 = performance.now();
+    const book = await importDocx(f);
+    toast('导入成功：' + book.chapters.length + ' 章，' + Math.round(performance.now()-t0) + ' ms');
+    renderLibrary();
+  }catch(err){
+    console.error(err);
+    toast('导入失败：' + (err && err.message || err), 4000);
+  }
+};
+$('#backBtn').onclick = ()=>{
+  savePos();
+  state.book = null;
+  $('#reader').classList.add('hidden');
+  $('#library').classList.remove('hidden');
+  renderLibrary();
+};
+$('#prevBtn').onclick = ()=>gotoChapter(state.ch-1);
+$('#nextBtn').onclick = ()=>gotoChapter(state.ch+1);
+$('#tocBtn').onclick = ()=>{ buildToc(); $('#toc').classList.remove('hidden'); };
+$('#aaaBtn').onclick = ()=>$('#settings').classList.remove('hidden');
+$('#tocClose').onclick = ()=>$('#toc').classList.add('hidden');
+$('#setClose').onclick = ()=>$('#settings').classList.add('hidden');
+$('#fsUp').onclick = ()=>{ const i = SIZES.indexOf(state.prefs.fs); state.prefs.fs = SIZES[Math.min(SIZES.length-1, (i<0?3:i)+1)]; savePrefs(); };
+$('#fsDown').onclick = ()=>{ const i = SIZES.indexOf(state.prefs.fs); state.prefs.fs = SIZES[Math.max(0, (i<0?3:i)-1)]; savePrefs(); };
+document.querySelectorAll('#lhSeg button').forEach(b=>b.onclick=()=>{ state.prefs.lh=+b.dataset.v; savePrefs(); });
+document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>{ state.prefs.theme=b.dataset.v; savePrefs(); });
+// 长按工具栏位置呼出设置
+let lp;
+$('#pos').addEventListener('pointerdown', ()=>{ lp = setTimeout(()=>{ $('#settings').classList.remove('hidden'); }, 600); });
+$('#pos').addEventListener('pointerup', ()=>clearTimeout(lp));
+$('#pos').addEventListener('pointercancel', ()=>clearTimeout(lp));
+// 阅读区滚动静默记进度
+let st;
+$('#content').addEventListener('scroll', ()=>{ clearTimeout(st); st = setTimeout(savePos, 300); });
+// 桌面键盘翻章
+document.addEventListener('keydown', e=>{
+  if($('#reader').classList.contains('hidden')) return;
+  if(e.key === 'ArrowLeft') gotoChapter(state.ch-1);
+  if(e.key === 'ArrowRight') gotoChapter(state.ch+1);
+});
+
+/* ---------- 启动 ---------- */
+(async ()=>{
+  await loadPrefs();
+  await renderLibrary();
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  }
+  window.__parseDocx = async (arrayBuffer)=>{   // 调试用
+    const entries = await unzipEntries(arrayBuffer);
+    const xml = await readZipText(arrayBuffer, entries, 'word/document.xml');
+    const paras = parseDocxXml(xml);
+    return splitChapters(paras);
+  };
+})();
+</script>
+</body>
+</html>
